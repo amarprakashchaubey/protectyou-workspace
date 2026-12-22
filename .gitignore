@@ -1,0 +1,34 @@
+
+# Visual Studio
+.vs/
+**/.vs/
+*.suo
+*.user
+*.csproj.user
+
+# .NET build files
+**/bin/
+**/obj/
+**/TestResults/
+
+# Angular
+**/node_modules/
+**/dist/
+**/.angular/
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal
+
+# Environment and local configuration
+.env
+.env.*
+!.env.example
+**/appsettings.Development.json
+
+# Uploaded files
+**/uploads/
+
+# IDE
+.idea/
