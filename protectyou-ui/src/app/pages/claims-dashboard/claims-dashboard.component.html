@@ -1,0 +1,139 @@
+<div class="dashboard">
+
+  <div class="page-header">
+    <div>
+      <h1>Claims Workbench</h1>
+      <p>Manage and track insurance claims</p>
+    </div>
+
+    <button class="refresh-btn" (click)="loadClaims()">
+      ↻ Refresh
+    </button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="summary-grid">
+
+    <div class="summary-card total">
+      <span>Total Claims</span>
+      <h2>{{ totalClaims }}</h2>
+    </div>
+
+    <div class="summary-card submitted">
+      <span>Submitted</span>
+      <h2>{{ submittedClaims }}</h2>
+    </div>
+
+    <div class="summary-card review">
+      <span>Under Review</span>
+      <h2>{{ underReviewClaims }}</h2>
+    </div>
+
+    <div class="summary-card approved">
+      <span>Approved</span>
+      <h2>{{ approvedClaims }}</h2>
+    </div>
+
+    <div class="summary-card rejected">
+      <span>Rejected</span>
+      <h2>{{ rejectedClaims }}</h2>
+    </div>
+
+  </div>
+
+  <!-- Claims Section -->
+  <div class="claims-section">
+
+    <h2>All Claims</h2>
+
+    <!-- Search and Filters -->
+    <div class="filters">
+
+      <input
+        type="text"
+        placeholder="Search claim, customer or policy..."
+        [(ngModel)]="searchText"
+      />
+
+      <select [(ngModel)]="selectedStatus">
+        <option value="">All Statuses</option>
+        <option value="Submitted">Submitted</option>
+        <option value="UnderReview">Under Review</option>
+        <option value="Approved">Approved</option>
+        <option value="Rejected">Rejected</option>
+      </select>
+
+      <select [(ngModel)]="selectedType">
+        <option value="">All Types</option>
+        <option value="Motor">Motor</option>
+        <option value="Property">Property</option>
+      </select>
+
+    </div>
+
+    <!-- Loading -->
+    <div class="message" *ngIf="isLoading">
+      Loading claims...
+    </div>
+
+    <!-- Error -->
+    <div class="error-message" *ngIf="errorMessage">
+      {{ errorMessage }}
+    </div>
+
+    <!-- Claims Table -->
+    <div class="table-container" *ngIf="!isLoading && !errorMessage">
+
+      <table>
+        <thead>
+          <tr>
+            <th>Claim Number</th>
+            <th>Customer</th>
+            <th>Policy Number</th>
+            <th>Type</th>
+            <th>Incident Date</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <tr *ngFor="let claim of filteredClaims">
+
+            <td>{{ claim.claimNumber }}</td>
+            <td>{{ claim.customerName }}</td>
+            <td>{{ claim.policyNumber }}</td>
+            <td>{{ claim.claimType }}</td>
+            <td>{{ claim.incidentDate | date:'dd MMM yyyy' }}</td>
+
+            <td>
+              <span
+                class="status"
+                [ngClass]="getStatusClass(claim.status)">
+                {{ claim.status }}
+              </span>
+            </td>
+
+            <td>
+              <button
+                class="view-btn"
+                (click)="viewClaim(claim)">
+                View Details
+              </button>
+            </td>
+
+          </tr>
+
+          <tr *ngIf="filteredClaims.length === 0">
+            <td colspan="7" class="no-data">
+              No claims found.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+    </div>
+
+  </div>
+
+</div>
