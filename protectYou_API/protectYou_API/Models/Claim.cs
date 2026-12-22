@@ -1,8 +1,11 @@
-﻿namespace protectYou_API.Models
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace protectYou_API.Models
 {
     public class Claim
     {
         public int Id { get; set; }
+        [MaxLength(50)]
         public string ClaimNumber { get; set; } = string.Empty;
         public string CustomerName { get; set; } = string.Empty;
         public string CustomerEmail { get; set; } = string.Empty;

@@ -1,14 +1,17 @@
 
 using Microsoft.EntityFrameworkCore;
 using ProtectYou.API.Data;
+using protectYou_API.Interfaces;
+using protectYou_API.Repositories;
+using protectYou_API.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(
+    builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -22,6 +25,9 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod();
     });
 });
+builder.Services.AddScoped<IClaimRepository, ClaimRepository>();
+
+builder.Services.AddScoped<IClaimService, ClaimService>();
 
 var app = builder.Build();
 

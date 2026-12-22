@@ -1,11 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using ProtectYou.API.Data;
+using protectYou_API.Interfaces;
 using protectYou_API.Models;
 using protectYou_API.DTO;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using System.IO;
 
 namespace protectYou_API.Controllers
 {
@@ -13,46 +9,19 @@ namespace protectYou_API.Controllers
     [ApiController]
     public class ClaimsController : ControllerBase
     {
-        private readonly AppDbContext _context;
+        private readonly IClaimService _claimService;
         private readonly IWebHostEnvironment _environment;
-        public ClaimsController(AppDbContext context, IWebHostEnvironment environment)
+        public ClaimsController(IClaimService claimService, IWebHostEnvironment environment)
         {
-            _context = context;
+            _claimService = claimService;
             _environment = environment;
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetClaims(
-                    [FromQuery] string? search,
-                    [FromQuery] string? status,
-                    [FromQuery] string? type)
+        public async Task<IActionResult> GetClaims([FromQuery] string? search, [FromQuery] string? status, [FromQuery] string? type)
         {
-            var query = _context.Claims.AsNoTracking().AsQueryable();
-
-            // Search by claim number, customer name or policy number
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                query = query.Where(c =>
-                    c.ClaimNumber.Contains(search) ||
-                    c.CustomerName.Contains(search) ||
-                    c.PolicyNumber.Contains(search));
-            }
-
-            // Filter by claim status
-            if (!string.IsNullOrWhiteSpace(status))
-            {
-                query = query.Where(c => c.Status == status);
-            }
-
-            // Filter by claim type
-            if (!string.IsNullOrWhiteSpace(type))
-            {
-                query = query.Where(c => c.ClaimType == type);
-            }
-
-            var claims = await query
-                .OrderByDescending(c => c.CreatedAt)
-                .ToListAsync();
+            var claims = await _claimService.GetClaimsAsync(
+                search, status, type);
 
             return Ok(claims);
         }
@@ -60,52 +29,7 @@ namespace protectYou_API.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetClaimById(int id)
         {
-            var claim = await _context.Claims
-                .AsNoTracking()
-                .Where(c => c.Id == id)
-                .Select(c => new
-                {
-                    c.Id,
-                    c.ClaimNumber,
-                    c.CustomerName,
-                    c.CustomerEmail,
-                    c.PolicyNumber,
-                    c.ClaimType,
-                    c.Description,
-                    c.IncidentDate,
-                    c.CreatedAt,
-                    c.Status,
-
-                    StatusHistory = c.StatusHistory
-                        .Select(h => new
-                        {
-                            h.Id,
-                            h.OldStatus,
-                            h.NewStatus,
-                            h.ChangedAt
-                        }).ToList(),
-
-                    Messages = c.Messages
-                        .Select(m => new
-                        {
-                            m.Id,
-                            m.ClaimId,
-                            m.Sender,
-                            m.Message,
-                            m.CreatedAt
-                        }).ToList(),
-
-                    Documents = c.Documents
-                        .Select(d => new
-                        {
-                            d.Id,
-                            d.ClaimId,
-                            d.FileName,
-                            d.FilePath,
-                            d.UploadedAt
-                        }).ToList()
-                })
-                .FirstOrDefaultAsync();
+            var claim = await _claimService.GetClaimByIdAsync(id);
 
             if (claim == null)
             {
@@ -115,99 +39,87 @@ namespace protectYou_API.Controllers
                 });
             }
 
-            return Ok(claim);
-        }
-
-        [HttpPut("{id:int}/status")]
-        public async Task<IActionResult> UpdateClaimStatus(int id, [FromBody] UpdateClaimStatusRequest request)
-        {
-            var claim = await _context.Claims.FindAsync(id);
-
-            if (claim == null)
+            var result = new
             {
-                return NotFound(new
-                {
-                    message = $"Claim with ID {id} was not found."
-                });
-            }
+                claim.Id,
+                claim.ClaimNumber,
+                claim.CustomerName,
+                claim.CustomerEmail,
+                claim.PolicyNumber,
+                claim.ClaimType,
+                claim.Description,
+                claim.IncidentDate,
+                claim.CreatedAt,
+                claim.Status,
 
-            if (string.IsNullOrWhiteSpace(request.NewStatus))
-            {
-                return BadRequest(new { message = "New status is required." });
-            }
-
-            var oldStatus = claim.Status;
-
-            if (oldStatus == request.NewStatus)
-            {
-                return BadRequest(new { message = "Claim already has this status." });
-            }
-
-            await using var transaction =
-                await _context.Database.BeginTransactionAsync();
-
-            claim.Status = request.NewStatus;
-
-            var history = new ClaimStatusHistory
-            {
-                ClaimId = claim.Id,
-                OldStatus = oldStatus,
-                NewStatus = request.NewStatus,
-                ChangedAt = DateTime.UtcNow
-            };
-
-            _context.ClaimStatusHistories.Add(history);
-
-            await _context.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            return Ok(new
-            {
-                message = "Claim status updated successfully.",
-                claimId = claim.Id,
-                oldStatus,
-                newStatus = claim.Status
-            });
-        }
-
-        [HttpGet("{id:int}/history")]
-        public async Task<IActionResult> GetClaimHistory(int id)
-        {
-            var claimExists = await _context.Claims
-                .AnyAsync(c => c.Id == id);
-
-            if (!claimExists)
-            {
-                return NotFound(new
-                {
-                    message = $"Claim with ID {id} was not found."
-                });
-            }
-
-            var history = await _context.ClaimStatusHistories
-                .AsNoTracking()
-                .Where(h => h.ClaimId == id)
-                .OrderByDescending(h => h.ChangedAt)
-                .Select(h => new
+                StatusHistory = claim.StatusHistory.Select(h => new
                 {
                     h.Id,
                     h.OldStatus,
                     h.NewStatus,
                     h.ChangedAt
+                }),
+
+                Messages = claim.Messages.Select(m => new
+                {
+                    m.Id,
+                    m.ClaimId,
+                    m.Sender,
+                    m.Message,
+                    m.CreatedAt
+                }),
+
+                Documents = claim.Documents.Select(d => new
+                {
+                    d.Id,
+                    d.ClaimId,
+                    d.FileName,
+                    d.FilePath,
+                    d.UploadedAt
                 })
-                .ToListAsync();
+            };
 
-            return Ok(history);
+            return Ok(result);
         }
-        [HttpPost("{id:int}/messages")]
-        public async Task<IActionResult> AddClaimMessage(
-    int id,
-    [FromBody] CreateClaimMessageRequest request)
-        {
-            var claimExists = await _context.Claims
-                .AnyAsync(c => c.Id == id);
 
-            if (!claimExists)
+        [HttpPut("{id:int}/status")]
+        public async Task<IActionResult> UpdateClaimStatus(int id, [FromBody] UpdateClaimStatusRequest request)
+        {
+            try
+            {
+                var history = await _claimService.UpdateClaimStatusAsync(
+                    id, request.NewStatus);
+
+                if (history == null)
+                {
+                    return NotFound(new
+                    {
+                        message = $"Claim with ID {id} was not found."
+                    });
+                }
+
+                return Ok(new
+                {
+                    message = "Claim status updated successfully.",
+                    claimId = history.ClaimId,
+                    oldStatus = history.OldStatus,
+                    newStatus = history.NewStatus
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("{id:int}/history")]
+        public async Task<IActionResult> GetClaimHistory(int id)
+        {
+            if (!await _claimService.ClaimExistsAsync(id))
             {
                 return NotFound(new
                 {
@@ -215,41 +127,57 @@ namespace protectYou_API.Controllers
                 });
             }
 
-            if (string.IsNullOrWhiteSpace(request.Sender) ||
-                string.IsNullOrWhiteSpace(request.Message))
+            var history = await _claimService.GetClaimHistoryAsync(id);
+
+            var result = history.Select(h => new
             {
-                return BadRequest(new
-                {
-                    message = "Sender and message are required."
-                });
-            }
+                h.Id,
+                h.OldStatus,
+                h.NewStatus,
+                h.ChangedAt
+            });
 
-            var claimMessage = new ClaimMessage
-            {
-                ClaimId = id,
-                Sender = request.Sender,
-                Message = request.Message,
-                CreatedAt = DateTime.UtcNow
-            };
-
-            _context.ClaimMessages.Add(claimMessage);
-
-            await _context.SaveChangesAsync();
-
-            return CreatedAtAction(
-                nameof(GetClaimById),
-                new { id },
-                claimMessage);
+            return Ok(result);
         }
+
+        [HttpPost("{id:int}/messages")]
+        public async Task<IActionResult> AddClaimMessage(
+            int id,
+            [FromBody] CreateClaimMessageRequest request)
+        {
+            try
+            {
+                var message = await _claimService.AddClaimMessageAsync(
+                    id,
+                    request.Sender,
+                    request.Message);
+
+                if (message == null)
+                {
+                    return NotFound(new
+                    {
+                        message = $"Claim with ID {id} was not found."
+                    });
+                }
+
+                return CreatedAtAction(
+                    nameof(GetClaimById),
+                    new { id },
+                    message);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
+        // POST: api/claims/1/documents
         [HttpPost("{id:int}/documents")]
         public async Task<IActionResult> UploadDocument(
-    int id,
-    IFormFile file)
+            int id,
+            IFormFile file)
         {
-            var claimExists = await _context.Claims
-                .AnyAsync(c => c.Id == id);
-
-            if (!claimExists)
+            if (!await _claimService.ClaimExistsAsync(id))
             {
                 return NotFound(new
                 {
@@ -259,13 +187,18 @@ namespace protectYou_API.Controllers
 
             if (file == null || file.Length == 0)
             {
-                return BadRequest(new { message = "Please select a file." });
+                return BadRequest(new
+                {
+                    message = "Please select a file."
+                });
             }
 
-            // Basic file size validation: 10 MB
             if (file.Length > 10 * 1024 * 1024)
             {
-                return BadRequest(new { message = "Maximum file size is 10 MB." });
+                return BadRequest(new
+                {
+                    message = "Maximum file size is 10 MB."
+                });
             }
 
             var uploadsFolder = Path.Combine(
@@ -278,31 +211,46 @@ namespace protectYou_API.Controllers
             var extension = Path.GetExtension(file.FileName);
             var storedFileName = $"{Guid.NewGuid()}{extension}";
 
-            var filePath = Path.Combine(uploadsFolder, storedFileName);
+            var filePath = Path.Combine(
+                uploadsFolder,
+                storedFileName);
 
-            await using (var stream = new FileStream(filePath, FileMode.Create))
+            try
             {
-                await file.CopyToAsync(stream);
+                await using (var stream = new FileStream(
+                    filePath, FileMode.CreateNew))
+                {
+                    await file.CopyToAsync(stream);
+                }
+
+                var document = new ClaimDocument
+                {
+                    ClaimId = id,
+                    FileName = Path.GetFileName(file.FileName),
+                    FilePath = Path.Combine(
+                        "uploads",
+                        id.ToString(),
+                        storedFileName),
+                    UploadedAt = DateTime.UtcNow
+                };
+
+                await _claimService.AddClaimDocumentAsync(document);
+
+                return Ok(new
+                {
+                    message = "Document uploaded successfully.",
+                    document.Id,
+                    document.FileName,
+                    document.UploadedAt
+                });
             }
-
-            var document = new ClaimDocument
+            catch
             {
-                ClaimId = id,
-                FileName = Path.GetFileName(file.FileName),
-                FilePath = Path.Combine("uploads", id.ToString(), storedFileName),
-                UploadedAt = DateTime.UtcNow
-            };
+                if (System.IO.File.Exists(filePath))
+                    System.IO.File.Delete(filePath);
 
-            _context.ClaimDocuments.Add(document);
-            await _context.SaveChangesAsync();
-
-            return Ok(new
-            {
-                message = "Document uploaded successfully.",
-                document.Id,
-                document.FileName,
-                document.UploadedAt
-            });
+                throw;
+            }
         }
     }
 }
