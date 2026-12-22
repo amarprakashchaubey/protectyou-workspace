@@ -62,10 +62,50 @@ namespace protectYou_API.Controllers
         {
             var claim = await _context.Claims
                 .AsNoTracking()
-                .Include(c => c.StatusHistory)
-                .Include(c => c.Messages)
-                .Include(c => c.Documents)
-                .FirstOrDefaultAsync(c => c.Id == id);
+                .Where(c => c.Id == id)
+                .Select(c => new
+                {
+                    c.Id,
+                    c.ClaimNumber,
+                    c.CustomerName,
+                    c.CustomerEmail,
+                    c.PolicyNumber,
+                    c.ClaimType,
+                    c.Description,
+                    c.IncidentDate,
+                    c.CreatedAt,
+                    c.Status,
+
+                    StatusHistory = c.StatusHistory
+                        .Select(h => new
+                        {
+                            h.Id,
+                            h.OldStatus,
+                            h.NewStatus,
+                            h.ChangedAt
+                        }).ToList(),
+
+                    Messages = c.Messages
+                        .Select(m => new
+                        {
+                            m.Id,
+                            m.ClaimId,
+                            m.Sender,
+                            m.Message,
+                            m.CreatedAt
+                        }).ToList(),
+
+                    Documents = c.Documents
+                        .Select(d => new
+                        {
+                            d.Id,
+                            d.ClaimId,
+                            d.FileName,
+                            d.FilePath,
+                            d.UploadedAt
+                        }).ToList()
+                })
+                .FirstOrDefaultAsync();
 
             if (claim == null)
             {

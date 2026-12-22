@@ -1,0 +1,160 @@
+<div class="details-page">
+
+  <button class="back-btn" (click)="goBack()">
+    ← Back to Claims
+  </button>
+
+  <div *ngIf="isLoading" class="message">
+    Loading claim details...
+  </div>
+
+  <div *ngIf="errorMessage" class="error">
+    {{ errorMessage }}
+  </div>
+
+  <ng-container *ngIf="claim && !isLoading">
+
+    <div class="page-header">
+      <div>
+        <h1>{{ claim.claimNumber }}</h1>
+        <p>Claim details and management</p>
+      </div>
+
+      <span class="status-badge"
+            [ngClass]="claim.status.toLowerCase()">
+        {{ claim.status }}
+      </span>
+    </div>
+
+    <!-- Claim Information -->
+    <section class="section">
+      <h2>Claim Information</h2>
+
+      <div class="info-grid">
+        <div>
+          <label>Customer Name</label>
+          <p>{{ claim.customerName }}</p>
+        </div>
+
+        <div>
+          <label>Email</label>
+          <p>{{ claim.customerEmail }}</p>
+        </div>
+
+        <div>
+          <label>Policy Number</label>
+          <p>{{ claim.policyNumber }}</p>
+        </div>
+
+        <div>
+          <label>Claim Type</label>
+          <p>{{ claim.claimType }}</p>
+        </div>
+
+        <div>
+          <label>Incident Date</label>
+          <p>{{ claim.incidentDate | date:'dd MMM yyyy' }}</p>
+        </div>
+
+        <div>
+          <label>Created Date</label>
+          <p>{{ claim.createdAt | date:'dd MMM yyyy' }}</p>
+        </div>
+      </div>
+
+      <label>Description</label>
+      <p>{{ claim.description }}</p>
+    </section>
+
+    <!-- Update Status -->
+    <section class="section">
+      <h2>Update Claim Status</h2>
+
+      <div class="action-row">
+        <select [(ngModel)]="selectedStatus">
+          <option value="Submitted">Submitted</option>
+          <option value="UnderReview">Under Review</option>
+          <option value="Approved">Approved</option>
+          <option value="Rejected">Rejected</option>
+        </select>
+
+        <button class="primary-btn"
+                [disabled]="selectedStatus === claim.status"
+                (click)="updateStatus()">
+          Update Status
+        </button>
+      </div>
+    </section>
+
+    <!-- Communication -->
+    <section class="section">
+      <h2>Communication Notes</h2>
+
+      <div class="message-form">
+        <input
+          type="text"
+          [(ngModel)]="sender"
+          placeholder="Sender"
+        />
+
+        <textarea
+          [(ngModel)]="message"
+          placeholder="Enter communication note...">
+        </textarea>
+
+        <button class="primary-btn"
+                [disabled]="!message.trim()"
+                (click)="addMessage()">
+          Add Note
+        </button>
+      </div>
+
+      <div class="timeline" *ngFor="let item of claim.messages">
+        <strong>{{ item.sender }}</strong>
+        <p>{{ item.message }}</p>
+        <small>{{ item.createdAt | date:'dd MMM yyyy, h:mm a' }}</small>
+      </div>
+
+      <p *ngIf="!claim.messages?.length" class="empty">
+        No communication notes available.
+      </p>
+    </section>
+
+    <!-- Status History -->
+    <section class="section">
+      <h2>Status History</h2>
+
+      <div class="history-item"
+           *ngFor="let item of claim.statusHistory">
+        <strong>{{ item.oldStatus }} → {{ item.newStatus }}</strong>
+        <p>{{ item.changedAt | date:'dd MMM yyyy, h:mm a' }}</p>
+      </div>
+
+      <p *ngIf="!claim.statusHistory?.length" class="empty">
+        No status history available.
+      </p>
+    </section>
+
+    <!-- Documents -->
+    <section class="section">
+      <h2>Documents</h2>
+
+      <input
+        type="file"
+        (change)="uploadDocument($event)"
+      />
+
+      <div class="document-item"
+           *ngFor="let document of claim.documents">
+        <span>📄 {{ document.fileName }}</span>
+        <small>{{ document.uploadedAt | date:'dd MMM yyyy' }}</small>
+      </div>
+
+      <p *ngIf="!claim.documents?.length" class="empty">
+        No documents uploaded.
+      </p>
+    </section>
+
+  </ng-container>
+
+</div>

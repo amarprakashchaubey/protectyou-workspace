@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { ClaimService } from '../../services/claim.service';
 import { Claim } from '../../models/claim.model';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-claims-dashboard',
@@ -23,7 +24,9 @@ export class ClaimsDashboardComponent implements OnInit {
   isLoading = false;
   errorMessage = '';
 
-  constructor(private claimService: ClaimService) {}
+  constructor(
+    private claimService: ClaimService,
+    private router: Router) {}
 
   ngOnInit(): void {
     this.loadClaims();
@@ -94,10 +97,9 @@ export class ClaimsDashboardComponent implements OnInit {
     ).length;
   }
 
-  viewClaim(claim: Claim): void {
-    console.log('Selected claim:', claim);
-    // We'll implement navigation to the details page next.
-  }
+viewClaim(claim: Claim): void {
+  this.router.navigate(['/claims', claim.id]);
+}
 
   getStatusClass(status: string): string {
     return status.toLowerCase().replace(/\s+/g, '-');
